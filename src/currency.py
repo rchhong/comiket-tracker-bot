@@ -4,7 +4,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-import requests
+from curl_cffi import requests
 
 
 class Currency:
@@ -69,7 +69,7 @@ class Currency:
 
         url = "https://api.getgeoapi.com/v2/currency/convert"
 
-        response = requests.get(url, parameters)
+        response = requests.request(url=url, params=parameters, method="GET")
         json = response.json()
         if json["status"] == "success":
             try:

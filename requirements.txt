@@ -1,5 +1,4 @@
 beautifulsoup4
 discord.py
-Requests
-pymongo
 python-dotenv
+curl_cffi

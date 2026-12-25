@@ -1,52 +1,11 @@
 """Melonbooks scraper to get images and relevant information."""
 
+import random
 from collections import namedtuple
 
 from bs4 import BeautifulSoup
 from bs4.element import Tag
-from requests import Session
-from requests.adapters import HTTPAdapter
-from urllib3 import PoolManager
-from urllib3.util import create_urllib3_context
-
-
-class AddedCipherAdapter(HTTPAdapter):
-    """Cipher manager needed to get BeautifulSoup to work with Melonbooks.
-
-    Attributes
-    ----------
-    poolmanager : urllib3 pool manager.
-
-    """
-
-    def init_poolmanager(
-        self, connections: int, maxsize: int, block: bool = False, **pool_kwargs
-    ):
-        """Initialize the pool manager needed to make BeautifulSoup work with Melonbooks.
-
-        Parameters
-        ----------
-        connections : int
-            Number of connection pools to cache before discarding the least recently used pool.
-        maxsize : int
-            Maximum number of connections to save in the pool.
-            The behavior of any connections that exceed this limit depends on the block argument.
-        block : bool
-            If True, any connections above the maxsize will succeed, just not saved in the pool.
-            If False, any connections above the maxsize will be blocked until one request completes.
-        **pool_kwargs
-            See https://urllib3.readthedocs.io/en/stable/reference/urllib3.connectionpool.html#urllib3.connectionpool.ConnectionPool
-
-        """
-        ctx = create_urllib3_context(ciphers=":HIGH:!DH:!annul")
-        self.poolmanager = PoolManager(
-            num_pools=connections,
-            maxsize=maxsize,
-            block=block,
-            ssl_context=None,
-            **pool_kwargs,
-        )
-
+from curl_cffi import requests
 
 DoujinMetadata = namedtuple(
     "DoujinMetadata",
@@ -81,11 +40,6 @@ class DoujinScraper:
     GENRE_TAG_JAPANESE = "ジャンル"
     EVENT_TAG_JAPANESE = "イベント"
 
-    def __init__(self):
-        """Initialize the Melonbooks scraper."""
-        self.session = Session()
-        self.session.mount("https://www.melonbooks.co.jp", AddedCipherAdapter())
-
     def scrape_url(self, url: str) -> DoujinMetadata:
         """Scrapes a given URL for relevant information regarding a doujin.
 
@@ -103,32 +57,27 @@ class DoujinScraper:
         if not isinstance(url, str):
             raise TypeError("url must be a string")
 
-        page = self.session.get(f"{url}&adult_view=1")
-        soup = BeautifulSoup(page.content, features="html.parser")
+        page = requests.get(
+            f"{url}&adult_view=1",
+            impersonate=random.choice(["chrome", "safari", "edge", "firefox"]),
+        )
+        soup = BeautifulSoup(page.text, features="html.parser")
 
-        title = soup.find("h1", {"class": "page-header"})
-        if title is not None:
-            title = title.get_text().strip()
+        title_tag = soup.select_one("div.item-header > h1")
+        if title_tag is not None:
+            title = title_tag.get_text().strip()
         else:
             raise ValueError("title cannot be None")
 
-        price_in_yen = None
         price_in_yen_text = soup.find("span", {"class": "price--value"})
-        if price_in_yen_text is not None:
-            price_in_yen = int(
-                price_in_yen_text.get_text().replace(",", "")
-            )
-        else:
+        if price_in_yen_text is None:
             raise ValueError("price_in_yen cannot be None")
+        price_in_yen = int(price_in_yen_text.get_text().replace(",", ""))
 
-        image_preview_url = None
         image_element = soup.find("div", {"class": "item-img"})
-        if image_element is not None and isinstance(image_element, Tag):
-            image_preview_url = (
-                f'https:{image_element.findChildren("img")[0].attrs["src"]}'
-            )
-        else:
+        if image_element is None or not isinstance(image_element, Tag):
             raise ValueError("image_preview_url cannot be None")
+        image_preview_url = f"https:{image_element.findChildren('img')[0].attrs['src']}"
 
         # Table contains some key information
         circle_name, author_names, genres, events = None, [], [], []
