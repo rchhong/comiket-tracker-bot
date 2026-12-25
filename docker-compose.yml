@@ -1,22 +1,7 @@
 services:
-  bot:
-    container_name: comiketbot
-    build: 
-      context: .
-      dockerfile: ./docker/local/Dockerfile
-    working_dir: /app
-    image: comiketbot
-    command: npx nodemon run.py
-    env_file:
-      - .env
-    volumes:
-      - .:/app
-    restart: on-failure
-    profiles: [local]
-
   bot-prod:
     container_name: comiketbot
-    build: 
+    build:
       context: .
       dockerfile: ./docker/prod/Dockerfile
     working_dir: /app
@@ -28,19 +13,6 @@ services:
       - .:/app
     restart: on-failure
     profiles: [prod]
-
-  # db:
-  #   container_name: comiketbot-db
-  #   image: mongo
-  #   ports:
-  #     - 27017:27017
-  #   volumes:
-  #     - dbdata:/data/db
-  #     - ./src/seed.js:/docker-entrypoint-initdb.d/seed.js:ro
-  #   env_file:
-  #     - .env
-  #   mem_limit: 128m
-  #   command: --wiredTigerCacheSizeGB 0.25
 
 volumes:
   dbdata:
